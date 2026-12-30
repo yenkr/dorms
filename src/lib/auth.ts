@@ -16,6 +16,11 @@ const adminEmails = () =>
     .filter(Boolean);
 
 /** Local testing only: never present in a production build (next build / next start). */
+if (process.env.VERCEL) {
+  const missing = ["NEXTAUTH_SECRET", "NEXTAUTH_URL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"].filter((k) => !process.env[k]);
+  if (missing.length) console.error(`Sign-in is misconfigured: missing ${missing.join(", ")} in Vercel → Settings → Environment Variables (redeploy after adding).`);
+}
+
 export const devLoginEnabled = process.env.NODE_ENV === "development";
 const DEV_ADMIN_EMAIL = "dev-admin@localhost";
 
