@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { ADMIN_BASE } from "@/config/admin";
 import { and, desc, eq, gt, like, lt, or, type SQL } from "drizzle-orm";
 import Link from "next/link";
@@ -11,6 +12,7 @@ import { addDays, formatDate, formatINR, isValidDate } from "@/lib/dates";
 const b = schema.bookings;
 
 export default async function AdminBookings({ searchParams }: PageProps<"/jd-console-r7hmik2w8/bookings">) {
+  await requireAdmin(); // per-request + auth before any data access
   const sp = await searchParams;
   const get = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const q = get("q"), status = get("status"), source = get("source"), date = get("date");

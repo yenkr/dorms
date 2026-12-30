@@ -1,8 +1,10 @@
+import { requireAdmin } from "@/lib/auth";
 import { count, desc, eq } from "drizzle-orm";
 import { setUserRole } from "@/app/actions/admin";
 import { db, schema } from "@/db";
 
 export default async function UsersPage() {
+  await requireAdmin(); // per-request + auth before any data access
   const rows = await db
     .select({ u: schema.users, bookings: count(schema.bookings.id) })
     .from(schema.users)

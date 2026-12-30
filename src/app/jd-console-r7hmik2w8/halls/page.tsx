@@ -1,8 +1,10 @@
+import { requireAdmin } from "@/lib/auth";
 import { asc } from "drizzle-orm";
 import { saveHall, toggleBed } from "@/app/actions/admin";
 import { db, schema } from "@/db";
 
 export default async function HallsPage() {
+  await requireAdmin(); // per-request + auth before any data access
   const [hallRows, bedRows] = await Promise.all([
     db.select().from(schema.halls).orderBy(asc(schema.halls.sortOrder)),
     db.select().from(schema.beds).orderBy(asc(schema.beds.sortOrder)),

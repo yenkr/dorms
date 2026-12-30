@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { io } from "next/cache";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -6,6 +7,7 @@ import { addDays, isValidDate, nightsBetween, nightsLabel, todayIST } from "@/li
 import { AdminBookingForm } from "./AdminBookingForm";
 
 export default async function NewAdminBooking({ searchParams }: PageProps<"/jd-console-r7hmik2w8/bookings/new">) {
+  await requireAdmin(); // per-request + auth before any data access
   const sp = await searchParams;
   await io(); // today's date must be read per request, not baked in at build time
   const today = todayIST();

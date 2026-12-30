@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { asc, desc } from "drizzle-orm";
 import { deleteListing, syncNow, updateListing } from "@/app/actions/admin";
 import { sourceLabels, type BookingSource } from "@/config/site";
@@ -7,6 +8,7 @@ import { CopyField } from "./CopyField";
 import { NewListingForm } from "./NewListingForm";
 
 export default async function ChannelsPage() {
+  await requireAdmin(); // per-request + auth before any data access
   const [listings, hallRows, logs] = await Promise.all([
     db.select().from(schema.channelListings).orderBy(asc(schema.channelListings.createdAt)),
     db.select().from(schema.halls).orderBy(asc(schema.halls.sortOrder)),

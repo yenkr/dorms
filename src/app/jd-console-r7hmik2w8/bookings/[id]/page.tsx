@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { ADMIN_BASE } from "@/config/admin";
 import { eq } from "drizzle-orm";
 import Link from "next/link";
@@ -20,6 +21,7 @@ const transitions: Record<string, [string, string][]> = {
 };
 
 export default async function AdminBookingDetail({ params, searchParams }: PageProps<"/jd-console-r7hmik2w8/bookings/[id]">) {
+  await requireAdmin(); // per-request + auth before any data access
   const { id } = await params;
   const { error } = await searchParams;
   const [row] = await db

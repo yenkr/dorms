@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth";
 import { io } from "next/cache";
 import { ADMIN_BASE } from "@/config/admin";
 import { and, desc, eq, ne } from "drizzle-orm";
@@ -12,6 +13,7 @@ import { addDays, formatDate, isValidDate, todayIST } from "@/lib/dates";
 const DAYS = 14;
 
 export default async function AdminOverview({ searchParams }: PageProps<"/jd-console-r7hmik2w8">) {
+  await requireAdmin(); // per-request + auth before any data access
   const sp = await searchParams;
   await io(); // today's date must be read per request, not baked in at build time
   const today = todayIST();
