@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { site } from "@/config/site";
+
+export function Footer() {
+  return (
+    <footer className="bg-night text-cream/80">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3">
+        <div>
+          <p className="font-display text-xl text-turmeric">{site.name}</p>
+          <p className="mt-2 text-sm">{site.tagline}.</p>
+        </div>
+        <div className="text-sm">
+          <p className="mb-2 font-semibold text-turmeric">Visit</p>
+          <p>{site.address}</p>
+          <p className="mt-1">{site.phone}</p>
+          <p>{site.email}</p>
+        </div>
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="mb-1 font-semibold text-turmeric">Information</p>
+          <Link href="/book" className="hover:text-turmeric">Book a stay</Link>
+          <Link href="/terms" className="hover:text-turmeric">Terms &amp; conditions</Link>
+          <Link href="/cancellation-policy" className="hover:text-turmeric">Cancellation &amp; refund policy</Link>
+          <Link href="/my-bookings" className="hover:text-turmeric">My bookings</Link>
+        </div>
+      </div>
+      <p className="border-t border-white/10 py-4 text-center text-xs text-cream/50">
+        Check-in {site.checkInTime} · Check-out {site.checkOutTime} · {site.city}
+      </p>
+    </footer>
+  );
+}

@@ -1,0 +1,7 @@
+# never upload local data or secrets
+local.db*
+local-test.db*
+.env*
+!.env.example
+.next
+node_modules

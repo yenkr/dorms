@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-saffron: #e8731a;
+  --color-saffron-dark: #c65a0c;
+  --color-marigold: #f4a300;
+  --color-turmeric: #f9c74f;
+  --color-sand: #fff7ec;
+  --color-cream: #fdebd0;
+  --color-dusk: #8b2e3c;
+  --color-night: #2a1736;
+  --color-ink: #3b2416;
+  --color-ash: #7a6555;
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display-face);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    @apply bg-sand text-ink font-sans;
+  }
+  h1, h2, h3 {
+    @apply font-display;
+  }
+  input, select, textarea {
+    @apply rounded-lg border border-cream bg-white px-3 py-2 text-ink outline-none transition;
+  }
+  input:focus, select:focus, textarea:focus {
+    @apply border-saffron ring-2 ring-saffron/20;
+  }
+  input[type="checkbox"], input[type="radio"] {
+    @apply accent-saffron px-0 py-0;
+  }
+  label {
+    @apply text-sm font-medium text-ink;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-gradient-to-r from-saffron to-marigold text-white shadow-md shadow-saffron/30 hover:from-saffron-dark hover:to-saffron;
+}
+@utility btn-outline {
+  @apply btn border border-saffron/50 text-saffron-dark hover:bg-saffron/10;
+}
+@utility btn-ghost {
+  @apply btn text-ink hover:bg-cream;
+}
+@utility btn-danger {
+  @apply btn border border-dusk/40 text-dusk hover:bg-dusk/10;
+}
+@utility card {
+  @apply rounded-2xl border border-cream bg-white/80 p-6 shadow-sm shadow-saffron/5 backdrop-blur;
+}
+@utility chip {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}
+
+@layer components {
+  .prose-policy h2 {
+    @apply mt-10 mb-3 text-2xl text-dusk;
+  }
+  .prose-policy p, .prose-policy li {
+    @apply leading-relaxed text-ink/90;
+  }
+  .prose-policy ul {
+    @apply my-3 list-disc space-y-1.5 pl-6;
+  }
+  .prose-policy table {
+    @apply my-4 w-full overflow-hidden rounded-xl border border-cream text-sm;
+  }
+  .prose-policy th {
+    @apply bg-cream/70 px-4 py-2 text-left;
+  }
+  .prose-policy td {
+    @apply border-t border-cream px-4 py-2;
+  }
+}
+
+.sky-evening {
+  background: linear-gradient(180deg, #2a1736 0%, #6b2a45 28%, #c4473a 52%, #e8731a 70%, #f4a300 86%, #f9c74f 100%);
+}
+
+.diya-glow {
+  box-shadow: 0 0 40px 10px rgba(249, 199, 79, 0.45), 0 0 120px 40px rgba(232, 115, 26, 0.35);
+}
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.75; transform: scale(0.92); }
+}
+.flicker {
+  animation: flicker 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flicker { animation: none; }
 }
