@@ -6,6 +6,7 @@
 import { eq, notInArray } from "drizzle-orm";
 import { halls as hallConfig } from "../src/config/site";
 import { db, schema } from "../src/db";
+import { adminEmails } from "../src/lib/adminEmails";
 
 async function main() {
   const keepBedIds: string[] = [];
@@ -31,11 +32,7 @@ async function main() {
     await db.update(schema.beds).set({ active: false }).where(notInArray(schema.beds.id, keepBedIds));
   }
 
-  const adminEmails = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  for (const email of adminEmails) {
+  for (const email of adminEmails()) {
     await db.update(schema.users).set({ role: "ADMIN" }).where(eq(schema.users.email, email));
   }
 

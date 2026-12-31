@@ -8,12 +8,8 @@ import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { ADMIN_BASE } from "@/config/admin";
 import { db, schema } from "@/db";
+import { adminEmails } from "./adminEmails";
 
-const adminEmails = () =>
-  (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
 
 /** Local testing only: never present in a production build (next build / next start). */
 if (process.env.VERCEL) {
@@ -81,6 +77,11 @@ export const authOptions: NextAuthOptions = {
       if (token.email && (trigger === "signIn" || !token.uid || stale)) {
         const [u] = await db.select().from(schema.users).where(eq(schema.users.email, token.email.toLowerCase()));
         if (u) {
+          // Someone added to ADMIN_EMAILS after signing in is promoted on the next check.
+          if (u.role !== "ADMIN" && adminEmails().includes(u.email)) {
+            await db.update(schema.users).set({ role: "ADMIN" }).where(eq(schema.users.id, u.id));
+            u.role = "ADMIN";
+          }
           token.uid = u.id;
           token.role = u.role;
           token.roleCheckedAt = Date.now();
