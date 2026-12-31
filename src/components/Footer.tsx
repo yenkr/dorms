@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ADMIN_BASE } from "@/config/admin"; // TEMPORARY: demo admin link
 import { site } from "@/config/site";
 
 export function Footer() {
@@ -21,6 +22,14 @@ export function Footer() {
           <Link href="/terms" className="hover:text-turmeric">Terms &amp; conditions</Link>
           <Link href="/cancellation-policy" className="hover:text-turmeric">Cancellation &amp; refund policy</Link>
           <Link href="/my-bookings" className="hover:text-turmeric">My bookings</Link>
+          {/* TEMPORARY: admin entry for the client demo. Remove this link (and the ADMIN_BASE import) after the demo. */}
+          <Link
+            href={ADMIN_BASE}
+            prefetch={false}
+            className="mt-3 inline-flex w-fit items-center rounded-full border border-turmeric/60 px-4 py-1.5 text-xs font-semibold text-turmeric hover:bg-turmeric hover:text-night"
+          >
+            Admin
+          </Link>
         </div>
       </div>
       <p className="border-t border-white/10 py-4 text-center text-xs text-cream/50">
