@@ -1,3 +1,4 @@
+import { describeBooking } from "@/lib/describe";
 import { and, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -55,7 +56,7 @@ async function Detail({ params, searchParams }: Pick<PageProps<"/my-bookings/[co
         <div className="sky-evening flex flex-wrap items-end justify-between gap-2 px-6 py-6 text-white">
           <div>
             <p className="font-mono text-sm text-turmeric">{b.code}</p>
-            <h1 className="text-3xl">{b.type === "HALL" ? `Entire ${hallName}` : `${b.bedsCount} bed${b.bedsCount > 1 ? "s" : ""}`}</h1>
+            <h1 className="text-3xl">{describeBooking(b, hallName)}</h1>
           </div>
           <StatusChip value={b.status} />
         </div>

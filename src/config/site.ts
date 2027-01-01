@@ -5,8 +5,8 @@
  */
 
 export const site = {
-  name: "Jhanvi Dorms",
-  tagline: "Sunset-coloured dorm stays by the ghats of Varanasi",
+  name: "Jhanvi Dormitory",
+  tagline: "Dormitory stays by the ghats of Varanasi",
   city: "Varanasi, Uttar Pradesh",
   // TODO: replace with the real address, phone and email.
   address: "Add your street address, Varanasi, Uttar Pradesh 221001",
@@ -26,44 +26,65 @@ export const site = {
 export type HallConfig = {
   id: string;
   name: string;
+  /** DORM: shared hall of bunk beds. ROOM: private room booked as a whole. */
+  kind: "DORM" | "ROOM";
+  /** DORM: number of beds (must be even: every bunk has a lower and an upper bed). ROOM: 1. */
   beds: number;
-  /** Price per bed per night, in rupees. */
+  /** ROOM only: most guests allowed. */
+  maxGuests?: number;
+  /** Price per bed per night, in rupees (dorms). */
   bedPrice: number;
-  /** Price for the entire hall per night, in rupees. */
+  /** Price for the entire hall / room per night, in rupees. */
   hallPrice: number;
   description: string;
 };
 
 /**
- * Hall layout. NOTE: 14 + 12 + 11 = 37 beds. If the property has 35 beds in
- * total, adjust the counts here before seeding.
+ * Layout, in allocation order: bed bookings fill the first hall before the
+ * next one (12 → 14 → 10 = 36 bunk beds), then the Deluxe Room is separate.
  */
 export const halls: HallConfig[] = [
   {
-    id: "hall-ganga",
-    name: "Ganga Hall",
-    beds: 14,
-    bedPrice: 499,
-    hallPrice: 6299,
-    description: "Our largest hall, ideal for school trips, yatra groups and big friend circles.",
-  },
-  {
     id: "hall-assi",
     name: "Assi Hall",
+    kind: "DORM",
     beds: 12,
     bedPrice: 499,
     hallPrice: 5399,
-    description: "A bright mid-size hall for family groups and workshops.",
+    description: "6 bunk beds. Our first-choice hall for solo travellers and small groups.",
+  },
+  {
+    id: "hall-ganga",
+    name: "Ganga Hall",
+    kind: "DORM",
+    beds: 14,
+    bedPrice: 499,
+    hallPrice: 6299,
+    description: "7 bunk beds. Our largest hall, ideal for yatra groups and school trips.",
   },
   {
     id: "hall-manikarnika",
     name: "Manikarnika Hall",
-    beds: 11,
+    kind: "DORM",
+    beds: 10,
     bedPrice: 499,
-    hallPrice: 4949,
-    description: "Cosy and quiet, great for small groups or solo travellers.",
+    hallPrice: 4499,
+    description: "5 bunk beds. Cosy and quiet, great for a private group.",
+  },
+  {
+    id: "room-deluxe",
+    name: "Deluxe Room",
+    kind: "ROOM",
+    beds: 1,
+    maxGuests: 4,
+    bedPrice: 0,
+    hallPrice: 2499,
+    description: "Private room with a double bed for up to 4 adults.",
   },
 ];
+
+export const dormHalls = halls.filter((h) => h.kind === "DORM");
+export const deluxeRoom = halls.find((h) => h.kind === "ROOM");
 
 export const BOOKING_SOURCES = [
   "WEBSITE",

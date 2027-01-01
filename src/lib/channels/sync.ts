@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { sourceLabels, type BookingSource } from "@/config/site";
 import { db, schema } from "@/db";
 import type { ChannelListing } from "@/db/schema";
-import { getAvailability, getNightlyFree } from "../availability";
+import { assignBeds, getAvailability, getNightlyFree } from "../availability";
 import { cancelBooking, changeBookingDates, createBooking } from "../bookings";
 import { addDays, todayIST } from "../dates";
 import { adapters } from "./adapters";
@@ -117,17 +117,18 @@ export async function pullListing(listing: ChannelListing) {
     }
     let bedIds: string[] | undefined;
     if (listing.scope === "BED") {
+      // Same bunk rules and hall order as website bookings.
       const avail = await getAvailability(db, ev.start, ev.end);
       const pool = listing.hallId ? avail.halls.filter((h) => h.id === listing.hallId) : avail.halls;
-      const bed = pool.flatMap((h) => h.freeBedIds)[0];
-      if (!bed) {
+      bedIds = assignBeds(pool, 1) ?? undefined;
+      if (!bedIds) {
         problems.push(`OVERBOOKING ${ev.start}→${ev.end}: no free bed`);
         continue;
       }
-      bedIds = [bed];
     }
     const r = await createBooking(
       {
+        // A whole-unit listing books the hall, or the room if it is a private room (resolved from the hall).
         type: listing.scope === "HALL" ? "HALL" : "BEDS",
         hallId: listing.hallId ?? undefined,
         bedIds,

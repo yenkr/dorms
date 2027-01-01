@@ -2,7 +2,7 @@ import { ADMIN_BASE } from "@/config/admin";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DevLoginButton, GoogleSignInButton } from "@/components/AuthButtons";
-import { Diya } from "@/components/Diya";
+import Image from "next/image";
 import { site } from "@/config/site";
 import { devLoginEnabled } from "@/lib/auth";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage({ searchParams }: PageProps<"/signin">) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-4 py-20 text-center">
-      <Diya className="h-14 w-14" />
+      <Image src="/brand/logo-full.png" alt={`${site.name} logo`} width={160} height={160} priority className="h-40 w-40 rounded-2xl shadow-md" />
       <h1 className="mt-4 text-3xl font-bold text-dusk">Welcome to {site.name}</h1>
       <p className="mt-2 text-ash">Sign in to book and manage your stays.</p>
       <div className="mt-8">

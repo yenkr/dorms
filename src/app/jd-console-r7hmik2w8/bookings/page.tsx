@@ -1,3 +1,4 @@
+import { describeBooking } from "@/lib/describe";
 import { requireAdmin } from "@/lib/auth";
 import { ADMIN_BASE } from "@/config/admin";
 import { and, desc, eq, gt, like, lt, or, type SQL } from "drizzle-orm";
@@ -84,7 +85,7 @@ export default async function AdminBookings({ searchParams }: PageProps<"/jd-con
                 <td className="px-4 py-3">{r.guestName}<br /><span className="text-xs text-ash">{r.guestPhone}</span></td>
                 <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.checkIn)} →<br />{formatDate(r.checkOut)}</td>
                 <td className="px-4 py-3">
-                  {r.type === "HALL" ? <b>{hallName} (whole)</b> : `${r.bedsCount} bed${r.bedsCount > 1 ? "s" : ""}`}
+                  {r.type === "BEDS" ? describeBooking(r) : <b>{describeBooking(r, hallName)}</b>}
                   <br />
                   <span className="text-xs text-ash">{(bedMap.get(r.id) ?? []).map((x) => x.label).join(", ")}</span>
                 </td>

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ADMIN_BASE } from "@/config/admin"; // TEMPORARY: demo admin link
 import { site } from "@/config/site";
@@ -7,8 +8,9 @@ export function Footer() {
     <footer className="bg-night text-cream/80">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3">
         <div>
-          <p className="font-display text-xl text-turmeric">{site.name}</p>
-          <p className="mt-2 text-sm">{site.tagline}.</p>
+          <Image src="/brand/logo-full-transparent.png" alt={`${site.name} logo`} width={140} height={131} className="h-auto w-36" />
+          <p className="mt-3 font-display text-xl text-turmeric">{site.name}</p>
+          <p className="mt-1 text-sm">{site.tagline}.</p>
         </div>
         <div className="text-sm">
           <p className="mb-2 font-semibold text-turmeric">Visit</p>

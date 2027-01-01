@@ -9,7 +9,7 @@ export default function CancellationPolicyPage() {
       <h1 className="text-4xl font-bold text-dusk">Cancellation &amp; refund policy</h1>
       <p className="mt-3 text-ash">Applies to bookings made directly on this website. Times are counted to {site.checkInTime} IST on the check-in date.</p>
 
-      <h2>Bed bookings (solo &amp; small groups)</h2>
+      <h2>Bed bookings (solo &amp; small groups) and the Deluxe Room</h2>
       <table>
         <thead><tr><th>When you cancel</th><th>Refund</th></tr></thead>
         <tbody>

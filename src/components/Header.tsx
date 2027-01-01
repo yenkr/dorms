@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/config/site";
-import { Diya } from "./Diya";
+import Image from "next/image";
 import { UserMenu } from "./UserMenu";
 
 export function Header() {
@@ -9,8 +9,8 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-cream/60 bg-sand/85 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
-          <Diya className="h-7 w-7" />
-          <span className="font-display text-xl font-bold text-dusk">{site.name}</span>
+          <Image src="/brand/emblem-128.png" alt="" width={50} height={40} priority className="h-10 w-auto" />
+          <span className="font-display text-xl font-bold text-[#8a5a12]">{site.name}</span>
         </Link>
         <nav className="hidden items-center gap-1 text-sm md:flex">
           <Link href="/" className="btn-ghost">Home</Link>

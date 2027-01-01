@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { createWebsiteBooking, type BookingFormState } from "@/app/actions/booking";
 import { GoogleSignInButton } from "@/components/AuthButtons";
 import { site } from "@/config/site";
 import { addDays, formatDate, formatINR, nightsBetween, todayIST } from "@/lib/dates";
 
-type Mode = "solo" | "group" | "hall";
+type Mode = "solo" | "group" | "hall" | "deluxe";
 type HallInfo = {
   id: string;
   name: string;
   description: string;
+  kind: "DORM" | "ROOM";
+  maxGuests: number | null;
   bedPrice: number;
   hallPrice: number;
   totalBeds: number;
@@ -24,12 +26,13 @@ type Availability = { nights: number; totalBeds: number; freeBeds: number; halls
 export function BookingForm({ user, paymentsOnline }: { user: { name: string; email: string } | null; paymentsOnline: boolean }) {
   const params = useSearchParams();
   const today = todayIST();
-  const initialMode = (["solo", "group", "hall"] as const).find((m) => m === params.get("mode")) ?? "solo";
+  const initialMode = (["solo", "group", "hall", "deluxe"] as const).find((m) => m === params.get("mode")) ?? "solo";
 
   const [mode, setMode] = useState<Mode>(initialMode);
   const [checkIn, setCheckIn] = useState(today);
   const [checkOut, setCheckOut] = useState(addDays(today, 1));
   const [count, setCount] = useState(2);
+  const [roomGuests, setRoomGuests] = useState(2);
   const [hallId, setHallId] = useState<string>("");
   const [avail, setAvail] = useState<Availability | null>(null);
   const [availError, setAvailError] = useState<string | null>(null);
@@ -61,27 +64,31 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
   const loading = checkOut > checkIn && loadedKey !== `${checkIn}|${checkOut}`;
   const nights = checkOut > checkIn ? nightsBetween(checkIn, checkOut) : 0;
   const beds = mode === "solo" ? 1 : count;
-  const selectedHall = avail?.halls.find((h) => h.id === hallId);
+  const dormHalls = avail?.halls.filter((h) => h.kind === "DORM") ?? [];
+  const room = avail?.halls.find((h) => h.kind === "ROOM");
+  const selectedHall = mode === "deluxe" ? room : dormHalls.find((h) => h.id === hallId);
+  const wholeUnit = mode === "hall" || mode === "deluxe";
   const maxGroup = avail ? Math.max(1, avail.freeBeds) : 1;
 
-  const estimate = useMemo(() => {
+  const estimate = (() => {
     if (!avail || !nights) return null;
-    if (mode === "hall") return selectedHall ? selectedHall.hallPrice * nights : null;
-    const prices = avail.halls.filter((h) => h.freeBeds > 0).map((h) => h.bedPrice);
+    if (wholeUnit) return selectedHall ? selectedHall.hallPrice * nights : null;
+    const prices = dormHalls.filter((h) => h.freeBeds > 0).map((h) => h.bedPrice);
     if (!prices.length) return null;
     return Math.min(...prices) * beds * nights;
-  }, [avail, nights, mode, selectedHall, beds]);
+  })();
 
   const unavailable =
     !avail ||
     !nights ||
-    (mode === "hall" ? !selectedHall?.wholeHallAvailable : avail.freeBeds < beds);
+    (wholeUnit ? !selectedHall?.wholeHallAvailable : avail.freeBeds < beds);
 
   return (
     <form action={formAction} className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
-      <input type="hidden" name="type" value={mode === "hall" ? "HALL" : "BEDS"} />
-      <input type="hidden" name="bedsCount" value={mode === "hall" ? "" : beds} />
-      <input type="hidden" name="hallId" value={mode === "hall" ? hallId : ""} />
+      <input type="hidden" name="type" value={mode === "deluxe" ? "ROOM" : mode === "hall" ? "HALL" : "BEDS"} />
+      <input type="hidden" name="bedsCount" value={wholeUnit ? "" : beds} />
+      <input type="hidden" name="hallId" value={wholeUnit ? (selectedHall?.id ?? "") : ""} />
+      <input type="hidden" name="guests" value={mode === "deluxe" ? roomGuests : ""} />
 
       <div className="space-y-8">
         {/* 1. Dates */}
@@ -120,12 +127,13 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
         {/* 2. Who's coming */}
         <section className="card">
           <h2 className="text-xl text-dusk">2. How are you staying?</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(
               [
-                ["solo", "Just me", "1 bed in a shared hall"],
+                ["solo", "Just me", "1 bunk bed in a shared hall"],
                 ["group", "Small group", "Choose number of beds"],
                 ["hall", "Entire hall", "Private hall for your group"],
+                ["deluxe", "Deluxe room", `Double bed, up to ${room?.maxGuests ?? 4} adults`],
               ] as const
             ).map(([m, title, sub]) => (
               <button
@@ -148,13 +156,13 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
                 <span className="w-10 text-center font-semibold">{count}</span>
                 <button type="button" className="px-4 py-2 text-lg" onClick={() => setCount((c) => Math.min(maxGroup, c + 1))} aria-label="More beds">+</button>
               </div>
-              <span className="text-xs text-ash">We keep groups in one hall when we can.</span>
+              <span className="text-xs text-ash">Bunk beds: pairs in your group share a bunk (lower + upper), and we keep groups in one hall when we can.</span>
             </div>
           )}
 
           {mode === "hall" && (
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              {(avail?.halls ?? []).map((h) => (
+              {dormHalls.map((h) => (
                 <button
                   key={h.id}
                   type="button"
@@ -163,7 +171,7 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
                   className={`rounded-xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${hallId === h.id ? "border-saffron bg-saffron/10 ring-2 ring-saffron/30" : "border-cream bg-white hover:border-saffron/40"}`}
                 >
                   <p className="font-semibold">{h.name}</p>
-                  <p className="text-sm">{h.totalBeds} beds</p>
+                  <p className="text-sm">{h.totalBeds} beds · {h.totalBeds / 2} bunks</p>
                   <p className="mt-1 text-sm font-semibold text-saffron-dark">{formatINR(h.hallPrice)} / night</p>
                   <p className={`mt-1 text-xs ${h.wholeHallAvailable ? "text-green-700" : "text-dusk"}`}>
                     {h.wholeHallAvailable ? "Available" : `Not available (${h.totalBeds - h.freeBeds} booked)`}
@@ -174,7 +182,29 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
             </div>
           )}
 
-          {mode !== "hall" && avail && avail.freeBeds < beds && (
+          {mode === "deluxe" && (
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              {room ? (
+                <>
+                  <p className={`text-sm font-semibold ${room.wholeHallAvailable ? "text-green-700" : "text-dusk"}`}>
+                    {room.name}: {room.wholeHallAvailable ? `available · ${formatINR(room.hallPrice)} / night` : "not available for these dates"}
+                  </p>
+                  <label className="flex items-center gap-2">
+                    Guests
+                    <select value={roomGuests} onChange={(e) => setRoomGuests(Number(e.target.value))}>
+                      {Array.from({ length: room.maxGuests ?? 4 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>{n} adult{n > 1 ? "s" : ""}</option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              ) : (
+                <p className="text-sm text-ash">{avail ? "No private room is set up." : "Choose dates to see the room."}</p>
+              )}
+            </div>
+          )}
+
+          {!wholeUnit && avail && avail.freeBeds < beds && (
             <p className="mt-4 text-sm text-dusk">Only {avail.freeBeds} bed(s) free for these dates. Try other dates.</p>
           )}
         </section>
@@ -224,7 +254,7 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
         <div className="card overflow-hidden p-0">
           <div className="sky-evening px-6 py-5 text-white">
             <p className="text-xs tracking-widest text-turmeric uppercase">Your stay</p>
-            <p className="mt-1 font-display text-2xl">{mode === "hall" ? selectedHall?.name ?? "Choose a hall" : `${beds} bed${beds > 1 ? "s" : ""}`}</p>
+            <p className="mt-1 font-display text-2xl">{mode === "deluxe" ? `${room?.name ?? "Deluxe room"} · ${roomGuests} adult${roomGuests > 1 ? "s" : ""}` : mode === "hall" ? selectedHall?.name ?? "Choose a hall" : `${beds} bed${beds > 1 ? "s" : ""}`}</p>
           </div>
           <dl className="space-y-2 px-6 py-5 text-sm">
             <div className="flex justify-between"><dt className="text-ash">Check-in</dt><dd>{checkIn ? formatDate(checkIn) : "–"}</dd></div>
@@ -238,7 +268,7 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
           </dl>
           <div className="px-6 pb-6">
             {state.error && <p className="mb-3 rounded-lg bg-dusk/10 p-3 text-sm text-dusk">{state.error}</p>}
-            <button type="submit" className="btn-primary w-full py-3" disabled={!user || unavailable || pending || (mode === "hall" && !hallId)}>
+            <button type="submit" className="btn-primary w-full py-3" disabled={!user || unavailable || pending || (wholeUnit && !selectedHall)}>
               {pending ? "Booking…" : paymentsOnline ? "Continue to payment" : "Confirm booking"}
             </button>
           </div>

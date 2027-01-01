@@ -30,7 +30,7 @@ export function AdminBookingForm({ checkIn, checkOut, halls, preselectBed }: { c
             [
               ["pick", "Pick specific beds"],
               ["count", "Number of beds (auto-assign)"],
-              ["hall", "Entire hall"],
+              ["hall", "Entire hall / Deluxe room"],
             ] as const
           ).map(([m, label]) => (
             <button key={m} type="button" onClick={() => setMode(m)} className={mode === m ? "btn-primary" : "btn-outline"}>

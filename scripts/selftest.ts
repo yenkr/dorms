@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { db } from "../src/db";
 import { getAvailability, getOccupancyGrid } from "../src/lib/availability";
-import { cancelBooking, changeBookingDates, createBooking, refundPercent } from "../src/lib/bookings";
+import { cancelBooking, changeBookingDates, createBooking, getBookingBeds, refundPercent } from "../src/lib/bookings";
 import { addDays, todayIST } from "../src/lib/dates";
 import { buildCalendar, isBlockOnly, parseCalendar } from "../src/lib/channels/ical";
 import { exportCalendar, pullListing } from "../src/lib/channels/sync";
@@ -13,57 +13,72 @@ const d0 = addDays(todayIST(), 10);
 const base = { guestName: "Test", source: "WEBSITE" as const };
 
 async function main() {
-  let a = await getAvailability(db, d0, addDays(d0, 2));
-  assert.equal(a.totalBeds, 37);
-  assert.equal(a.freeBeds, 37);
+  const labels = async (r: Awaited<ReturnType<typeof createBooking>>) => {
+    assert.ok(r.ok, JSON.stringify(r));
+    return ((await getBookingBeds([r.booking.id])).get(r.booking.id) ?? []).map((b) => b.label);
+  };
+  const stay = (from: string, nights = 1) => ({ checkIn: from, checkOut: addDays(from, nights) });
 
-  // Group of 5 lands in one hall, tightest fit (Manikarnika, 11 beds)
-  const g = await createBooking({ ...base, type: "BEDS", checkIn: d0, checkOut: addDays(d0, 2), bedsCount: 5 });
-  assert.ok(g.ok, JSON.stringify(g));
-  a = await getAvailability(db, d0, addDays(d0, 1));
-  assert.equal(a.halls.find((h) => h.id === "hall-manikarnika")!.freeBeds, 6);
-  assert.equal(g.ok && g.booking.amount, 5 * 499 * 2);
+  // Layout: 12 → 14 → 10 bunk beds in allocation order, plus the Deluxe room (not counted as dorm beds)
+  const a = await getAvailability(db, d0, addDays(d0, 2));
+  assert.equal(a.totalBeds, 36);
+  assert.equal(a.freeBeds, 36);
+  assert.deepEqual(a.halls.map((h) => [h.name, h.totalBeds, h.kind]), [
+    ["Assi Hall", 12, "DORM"],
+    ["Ganga Hall", 14, "DORM"],
+    ["Manikarnika Hall", 10, "DORM"],
+    ["Deluxe Room", 1, "ROOM"],
+  ]);
 
-  // Whole Manikarnika now unavailable; Ganga available
-  const hBad = await createBooking({ ...base, type: "HALL", hallId: "hall-manikarnika", checkIn: d0, checkOut: addDays(d0, 1) });
-  assert.equal(hBad.ok, false);
-  const hOk = await createBooking({ ...base, type: "HALL", hallId: "hall-ganga", checkIn: addDays(d0, 1), checkOut: addDays(d0, 3) });
-  assert.ok(hOk.ok);
-  assert.equal(hOk.ok && hOk.booking.amount, 6299 * 2);
+  // Bunk rules, all in the first hall (Assi)
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["A1-L"], "solo starts a bunk on the lower bed");
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["A1-U"], "next solo takes the upper above, not a new lower");
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 2 })), ["A2-L", "A2-U"], "a pair shares one bunk");
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 3 })), ["A3-L", "A3-U", "A4-L"], "3 = one full bunk + one lower");
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["A4-U"], "solo fills the half-used bunk");
+  // Assi has 4 left: a group of 5 goes to the next hall in order (Ganga), kept together
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 5 })), ["G1-L", "G1-U", "G2-L", "G2-U", "G3-L"]);
+  // Whole halls
+  assert.equal((await createBooking({ ...base, type: "HALL", hallId: "hall-assi", ...stay(d0) })).ok, false, "partly booked hall can't be taken whole");
+  const mk = await createBooking({ ...base, type: "HALL", hallId: "hall-manikarnika", ...stay(d0, 2) });
+  assert.ok(mk.ok && mk.booking.type === "HALL" && mk.booking.amount === 4499 * 2 && mk.booking.bedsCount === 10);
 
-  // Non-overlapping stay (checkout day == other's check-in) is fine
-  const adj = await createBooking({ ...base, type: "HALL", hallId: "hall-ganga", checkIn: d0, checkOut: addDays(d0, 1) });
-  assert.ok(adj.ok, "back-to-back stays must not clash");
+  // Deluxe room: whole room, up to 4 adults, separate from dorm beds
+  const before = (await getAvailability(db, d0, addDays(d0, 1))).freeBeds;
+  assert.equal((await createBooking({ ...base, type: "ROOM", hallId: "room-deluxe", guests: 5, ...stay(d0) })).ok, false, "max 4 adults");
+  const dlx = await createBooking({ ...base, type: "ROOM", hallId: "room-deluxe", guests: 4, ...stay(d0, 2) });
+  assert.ok(dlx.ok && dlx.booking.type === "ROOM" && dlx.booking.guests === 4 && dlx.booking.amount === 2499 * 2);
+  assert.equal((await getAvailability(db, d0, addDays(d0, 1))).freeBeds, before, "room booking doesn't use dorm beds");
+  assert.equal((await createBooking({ ...base, type: "ROOM", hallId: "room-deluxe", guests: 1, ...stay(addDays(d0, 1)) })).ok, false, "room can't be double-booked");
+  // Admin picking the room's bed, or booking it as a "hall", books the room
+  const viaPick = await createBooking({ ...base, type: "BEDS", bedIds: ["room-deluxe-01"], ...stay(addDays(d0, 3)) });
+  assert.ok(viaPick.ok && viaPick.booking.type === "ROOM");
+  const viaHall = await createBooking({ ...base, type: "HALL", hallId: "room-deluxe", ...stay(addDays(d0, 5)) });
+  assert.ok(viaHall.ok && viaHall.booking.type === "ROOM");
 
-  // Over-capacity request fails; night d0+1: 37 - 5 - 14 = 18 free
-  a = await getAvailability(db, addDays(d0, 1), addDays(d0, 2));
-  assert.equal(a.freeBeds, 18);
-  assert.equal((await createBooking({ ...base, type: "BEDS", checkIn: addDays(d0, 1), checkOut: addDays(d0, 2), bedsCount: 19 })).ok, false);
-  // 15-bed group spreads across halls
-  const spread = await createBooking({ ...base, type: "BEDS", checkIn: addDays(d0, 1), checkOut: addDays(d0, 2), bedsCount: 15 });
-  assert.ok(spread.ok);
+  // Big group spreads across halls in order 12 → 14 → 10 and never uses the Deluxe room
+  const d1 = addDays(d0, 20);
+  const all = await labels(await createBooking({ ...base, type: "BEDS", ...stay(d1), bedsCount: 36 }));
+  assert.equal(all.length, 36);
+  assert.ok(!all.includes("Double"));
+  assert.deepEqual([...new Set(all.map((l) => l[0]))], ["A", "G", "M"]);
+  assert.equal((await createBooking({ ...base, type: "BEDS", ...stay(d1), bedsCount: 1 })).ok, false, "37th bed fails though the room is free");
 
   // Past dates blocked for website
   assert.equal((await createBooking({ ...base, type: "BEDS", checkIn: addDays(todayIST(), -2), checkOut: todayIST(), bedsCount: 1 })).ok, false);
 
-  // Concurrency: 10 parallel requests for 3 remaining beds -> exactly 3 succeed
-  const n = addDays(d0, 1);
-  const left = (await getAvailability(db, n, addDays(n, 1))).freeBeds;
-  assert.equal(left, 3);
-  const results = await Promise.all(Array.from({ length: 10 }, () => createBooking({ ...base, type: "BEDS", checkIn: n, checkOut: addDays(n, 1), bedsCount: 1 })));
+  // Concurrency: 10 parallel requests for the last 3 beds -> exactly 3 succeed
+  const n = addDays(d0, 90); // away from the iCal test dates below
+  assert.ok((await createBooking({ ...base, type: "BEDS", ...stay(n), bedsCount: 33 })).ok);
+  const results = await Promise.all(Array.from({ length: 10 }, () => createBooking({ ...base, type: "BEDS", ...stay(n), bedsCount: 1 })));
   assert.equal(results.filter((r) => r.ok).length, 3, "no double booking under concurrency");
 
-  // Cancel frees beds
-  if (hOk.ok) await cancelBooking(hOk.booking.id);
-  assert.equal((await getAvailability(db, n, addDays(n, 1))).freeBeds, 14);
+  // Cancel frees beds; date change works
+  if (mk.ok) await cancelBooking(mk.booking.id);
+  assert.ok((await getAvailability(db, d0, addDays(d0, 1))).halls.find((h) => h.id === "hall-manikarnika")!.wholeHallAvailable);
+  if (dlx.ok) assert.ok((await changeBookingDates(dlx.booking.id, addDays(d0, 8), addDays(d0, 9))).ok);
 
-  // Date change keeps beds when possible
-  if (g.ok) {
-    const moved = await changeBookingDates(g.booking.id, addDays(d0, 5), addDays(d0, 7));
-    assert.ok(moved.ok);
-  }
-
-  // Grid shape
+  // Grid: 36 bunk beds + the room's bed
   const grid = await getOccupancyGrid(d0, 14);
   assert.equal(grid.nights.length, 14);
   assert.equal(grid.halls.flatMap((h) => h.beds).length, 37);
@@ -73,6 +88,7 @@ async function main() {
   assert.equal(refundPercent({ type: "BEDS", checkIn: far }), 100);
   assert.equal(refundPercent({ type: "HALL", checkIn: addDays(todayIST(), 5) }), 50);
   assert.equal(refundPercent({ type: "BEDS", checkIn: todayIST() }), 0);
+  assert.equal(refundPercent({ type: "ROOM", checkIn: addDays(todayIST(), 5) }), 100, "Deluxe follows bed tiers");
 
   // iCal round-trip + Airbnb echo filtering
   const cal = buildCalendar("Test", [{ uid: "a@b", start: "2027-01-05", end: "2027-01-08", summary: "Booked" }]);

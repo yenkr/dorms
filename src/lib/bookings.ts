@@ -9,10 +9,13 @@ import { addDays, isValidDate, nightsBetween, todayIST } from "./dates";
 const { bookings, bookingBeds, beds } = schema;
 
 export type BookingRequest = {
-  type: "BEDS" | "HALL";
+  /** BEDS: dorm beds (auto-assigned). HALL: a whole dorm hall. ROOM: a private room (Deluxe). */
+  type: "BEDS" | "HALL" | "ROOM";
   checkIn: string;
   checkOut: string;
   bedsCount?: number;
+  /** Number of people (ROOM: up to the room's maxGuests; HALL: up to its beds). */
+  guests?: number;
   hallId?: string;
   /** Admin only: pin these exact beds. */
   bedIds?: string[];
@@ -45,8 +48,8 @@ export function validateDates(checkIn: string, checkOut: string, opts: { allowPa
   return null;
 }
 
-export function priceFor(halls: HallAvailability[], type: "BEDS" | "HALL", nights: number, bedIds: string[], hallId?: string) {
-  if (type === "HALL") {
+export function priceFor(halls: HallAvailability[], type: BookingRequest["type"], nights: number, bedIds: string[], hallId?: string) {
+  if (type === "HALL" || type === "ROOM") {
     const h = halls.find((x) => x.id === hallId);
     return h ? h.hallPrice * nights : 0;
   }
@@ -79,17 +82,30 @@ async function resolveBeds(q: DbLike, req: BookingRequest, excludeBookingId?: st
   const avail = await getAvailability(q, req.checkIn, req.checkOut, excludeBookingId);
   let bedIds: string[] | null = null;
   let hallId = req.hallId;
+  let type = req.type;
+  let guests = req.guests;
 
   if (req.bedIds?.length) {
     const free = new Set(avail.halls.flatMap((h) => h.freeBedIds));
     const taken = req.bedIds.filter((b) => !free.has(b));
     if (taken.length) return { error: `These beds are not free for those dates: ${taken.join(", ")}` } as const;
     bedIds = req.bedIds;
-  } else if (req.type === "HALL") {
+    // Picking a private room's bed books the room.
+    const room = avail.halls.find((h) => h.kind === "ROOM" && h.beds.some((b) => bedIds!.includes(b.id)));
+    if (room) {
+      type = "ROOM";
+      hallId = room.id;
+      bedIds = room.freeBedIds;
+    }
+  } else if (req.type === "HALL" || req.type === "ROOM") {
     const hall = avail.halls.find((h) => h.id === req.hallId);
-    if (!hall) return { error: "Please choose a hall." } as const;
-    if (!hall.wholeHallAvailable) return { error: `${hall.name} is not fully free for those dates.` } as const;
+    if (!hall) return { error: "Please choose a hall or room." } as const;
+    if (!hall.wholeHallAvailable) return { error: `${hall.name} is not available for those dates.` } as const;
+    type = hall.kind === "ROOM" ? "ROOM" : "HALL";
     bedIds = hall.freeBedIds;
+    const max = hall.kind === "ROOM" ? (hall.maxGuests ?? 2) : hall.totalBeds;
+    guests ??= hall.kind === "ROOM" ? 1 : hall.totalBeds;
+    if (guests < 1 || guests > max) return { error: `${hall.name} allows up to ${max} guest${max > 1 ? "s" : ""}.` } as const;
   } else {
     const count = req.bedsCount ?? 0;
     if (count < 1) return { error: "Please choose how many beds you need." } as const;
@@ -97,7 +113,8 @@ async function resolveBeds(q: DbLike, req: BookingRequest, excludeBookingId?: st
     if (!bedIds) return { error: `Only ${avail.freeBeds} bed(s) are free for those dates.` } as const;
     hallId = undefined;
   }
-  return { bedIds, hallId, avail } as const;
+  if (type === "BEDS") guests = bedIds.length;
+  return { bedIds, hallId, type, guests: guests ?? bedIds.length, avail } as const;
 }
 
 export async function createBooking(req: BookingRequest, opts: { allowPast?: boolean } = {}): Promise<BookingResult> {
@@ -110,7 +127,7 @@ export async function createBooking(req: BookingRequest, opts: { allowPast?: boo
       const r = await resolveBeds(tx, req);
       if ("error" in r) return { ok: false as const, error: r.error! };
       const nights = nightsBetween(req.checkIn, req.checkOut);
-      const amount = req.amount ?? priceFor(r.avail.halls, req.type, nights, r.bedIds, r.hallId);
+      const amount = req.amount ?? priceFor(r.avail.halls, r.type, nights, r.bedIds, r.hallId);
       const [booking] = await tx
         .insert(bookings)
         .values({
@@ -119,8 +136,9 @@ export async function createBooking(req: BookingRequest, opts: { allowPast?: boo
           guestName: req.guestName.trim(),
           guestEmail: req.guestEmail?.trim() || null,
           guestPhone: req.guestPhone?.trim() || null,
-          type: req.type,
-          hallId: req.type === "HALL" ? r.hallId : null,
+          type: r.type,
+          hallId: r.type === "BEDS" ? null : r.hallId,
+          guests: r.guests,
           checkIn: req.checkIn,
           checkOut: req.checkOut,
           bedsCount: r.bedIds.length,
@@ -181,6 +199,7 @@ export async function getBookingBeds(bookingIds: string[]) {
 /** Refund share under the cancellation policy (see /cancellation-policy). */
 export function refundPercent(b: Pick<Booking, "type" | "checkIn">, now = new Date()) {
   const hoursLeft = (Date.parse(`${b.checkIn}T12:00:00+05:30`) - now.getTime()) / 3_600_000;
+  // Whole dorm halls need more notice; beds and the Deluxe Room follow the standard tiers.
   if (b.type === "HALL") return hoursLeft >= 7 * 24 ? 100 : hoursLeft >= 72 ? 50 : 0;
   return hoursLeft >= 48 ? 100 : hoursLeft >= 24 ? 50 : 0;
 }

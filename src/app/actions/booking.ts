@@ -13,10 +13,11 @@ import { createOrder, paymentsEnabled } from "@/lib/payments/razorpay";
 export type BookingFormState = { error?: string };
 
 const input = z.object({
-  type: z.enum(["BEDS", "HALL"]),
+  type: z.enum(["BEDS", "HALL", "ROOM"]),
   checkIn: z.string(),
   checkOut: z.string(),
   bedsCount: z.coerce.number().int().min(1).max(100).optional(),
+  guests: z.coerce.number().int().min(1).max(100).optional(),
   hallId: z.string().optional(),
   guestName: z.string().trim().min(2, "Please enter the guest name.").max(100),
   guestPhone: z
@@ -41,7 +42,8 @@ export async function createWebsiteBooking(_prev: BookingFormState, formData: Fo
     checkIn: d.checkIn,
     checkOut: d.checkOut,
     bedsCount: d.type === "BEDS" ? d.bedsCount : undefined,
-    hallId: d.type === "HALL" ? d.hallId : undefined,
+    hallId: d.type === "BEDS" ? undefined : d.hallId,
+    guests: d.type === "BEDS" ? undefined : d.guests,
     guestName: d.guestName,
     guestEmail: user.email,
     guestPhone: d.guestPhone,

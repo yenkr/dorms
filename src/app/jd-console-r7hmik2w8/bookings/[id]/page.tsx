@@ -1,3 +1,4 @@
+import { describeBooking } from "@/lib/describe";
 import { requireAdmin } from "@/lib/auth";
 import { ADMIN_BASE } from "@/config/admin";
 import { eq } from "drizzle-orm";
@@ -48,7 +49,7 @@ export default async function AdminBookingDetail({ params, searchParams }: PageP
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card space-y-3 text-sm">
           <h2 className="text-xl">Stay</h2>
-          <p><b>{b.type === "HALL" ? `Entire ${hallName}` : `${b.bedsCount} bed(s)`}</b> · {formatDate(b.checkIn)} → {formatDate(b.checkOut)} ({nightsLabel(nightsBetween(b.checkIn, b.checkOut))})</p>
+          <p><b>{describeBooking(b, hallName)}</b> · {formatDate(b.checkIn)} → {formatDate(b.checkOut)} ({nightsLabel(nightsBetween(b.checkIn, b.checkOut))})</p>
           <p>Beds: {bedList.map((x) => x.label).join(", ")}</p>
           {b.externalRef && <p className="text-ash">External ref: {b.externalRef}</p>}
           {user && <p className="text-ash">Booked by account: {user.name} ({user.email})</p>}

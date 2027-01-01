@@ -38,15 +38,20 @@ export async function getOccupiedBedIds(q: DbLike, checkIn: string, checkOut: st
   return new Set(rows.map((r) => r.bedId));
 }
 
+export type BedInfo = { id: string; label: string; bunk: number | null; tier: "LOWER" | "UPPER" | "DOUBLE" | null; free: boolean };
+
 export type HallAvailability = {
   id: string;
   name: string;
   description: string;
+  kind: "DORM" | "ROOM";
+  maxGuests: number | null;
   bedPrice: number;
   hallPrice: number;
   totalBeds: number;
   freeBeds: number;
   freeBedIds: string[];
+  beds: BedInfo[];
   wholeHallAvailable: boolean;
 };
 
@@ -57,41 +62,82 @@ export async function getAvailability(q: DbLike, checkIn: string, checkOut: stri
     getOccupiedBedIds(q, checkIn, checkOut, excludeBookingId),
   ]);
   const result: HallAvailability[] = hallRows.map((h) => {
-    const hallBeds = bedRows.filter((b) => b.hallId === h.id);
-    const free = hallBeds.filter((b) => !occupied.has(b.id));
+    const hallBeds: BedInfo[] = bedRows
+      .filter((b) => b.hallId === h.id)
+      .map((b) => ({ id: b.id, label: b.label, bunk: b.bunk, tier: b.tier, free: !occupied.has(b.id) }));
+    const free = hallBeds.filter((b) => b.free);
     return {
       id: h.id,
       name: h.name,
       description: h.description,
+      kind: h.kind,
+      maxGuests: h.maxGuests,
       bedPrice: h.bedPrice,
       hallPrice: h.hallPrice,
       totalBeds: hallBeds.length,
       freeBeds: free.length,
       freeBedIds: free.map((b) => b.id),
+      beds: hallBeds,
       wholeHallAvailable: hallBeds.length > 0 && free.length === hallBeds.length,
     };
   });
+  // Bed totals count shared dorm beds only; private rooms are sold as a whole.
+  const dorm = result.filter((h) => h.kind === "DORM");
   return {
     halls: result,
-    totalBeds: result.reduce((s, h) => s + h.totalBeds, 0),
-    freeBeds: result.reduce((s, h) => s + h.freeBeds, 0),
+    totalBeds: dorm.reduce((s, h) => s + h.totalBeds, 0),
+    freeBeds: dorm.reduce((s, h) => s + h.freeBeds, 0),
   };
 }
 
 /**
- * Pick beds for a group. Keeps the group in one hall when possible, choosing
- * the tightest fit so fully-free halls stay available for whole-hall bookings.
- * Falls back to spreading across halls, fullest-free hall first.
+ * Pick `count` free beds in one hall, bunk by bunk:
+ * - pairs of the group take a whole bunk (lower + upper) rather than two lower beds;
+ * - a single guest first takes the free half of a bunk that is already half-occupied,
+ *   so no new bunk is opened while upper beds sit empty above booked lower beds.
+ */
+function pickInHall(h: HallAvailability, count: number): string[] {
+  const byBunk = new Map<number, BedInfo[]>();
+  const loose: BedInfo[] = [];
+  for (const b of h.beds) {
+    if (b.bunk == null) loose.push(b);
+    else byBunk.set(b.bunk, [...(byBunk.get(b.bunk) ?? []), b]);
+  }
+  const lowerFirst = (list: BedInfo[]) => [...list].sort((a, b) => (a.tier === "LOWER" ? -1 : 0) - (b.tier === "LOWER" ? -1 : 0));
+  const fullBunks: BedInfo[][] = []; // both beds free
+  const halfBunks: BedInfo[] = []; // partner already taken
+  for (const bunkBeds of [...byBunk.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v)) {
+    const free = bunkBeds.filter((b) => b.free);
+    if (free.length === bunkBeds.length && free.length > 1) fullBunks.push(lowerFirst(free));
+    else halfBunks.push(...free);
+  }
+  const picked: string[] = [];
+  const take = (b: BedInfo) => picked.length < count && picked.push(b.id);
+  // Whole bunks for each pair in the group.
+  while (count - picked.length >= 2 && fullBunks.length) fullBunks.shift()!.forEach(take);
+  // A leftover single: an empty half above/below someone, else the lower bed of a fresh bunk.
+  for (const b of halfBunks) take(b);
+  for (const bunk of fullBunks) bunk.forEach(take);
+  for (const b of loose.filter((x) => x.free)) take(b);
+  return picked.slice(0, count);
+}
+
+/**
+ * Pick beds for a dorm booking. Halls are filled in their configured order
+ * (see src/config/site.ts): the group goes into the first hall with room for
+ * all of them; if no single hall fits, it spreads across halls in that order.
+ * Private rooms are never used for bed bookings.
  */
 export function assignBeds(available: HallAvailability[], count: number): string[] | null {
-  const total = available.reduce((s, h) => s + h.freeBeds, 0);
+  const dorms = available.filter((h) => h.kind === "DORM");
+  const total = dorms.reduce((s, h) => s + h.freeBeds, 0);
   if (count < 1 || count > total) return null;
-  const fits = available.filter((h) => h.freeBeds >= count).sort((a, b) => a.freeBeds - b.freeBeds);
-  if (fits.length) return fits[0].freeBedIds.slice(0, count);
+  const fit = dorms.find((h) => h.freeBeds >= count);
+  if (fit) return pickInHall(fit, count);
   const picked: string[] = [];
-  for (const h of [...available].sort((a, b) => b.freeBeds - a.freeBeds)) {
-    picked.push(...h.freeBedIds.slice(0, count - picked.length));
+  for (const h of dorms) {
     if (picked.length === count) break;
+    picked.push(...pickInHall(h, Math.min(h.freeBeds, count - picked.length)));
   }
   return picked;
 }
@@ -142,7 +188,9 @@ export async function getNightlyFree(from: string, to: string, hallId?: string) 
   const bedRows = await db
     .select({ id: beds.id })
     .from(beds)
-    .where(and(eq(beds.active, true), hallId ? eq(beds.hallId, hallId) : undefined));
+    .innerJoin(halls, eq(halls.id, beds.hallId))
+    // No hall given = shared dorm beds only (private rooms are sold as a whole).
+    .where(and(eq(beds.active, true), hallId ? eq(beds.hallId, hallId) : eq(halls.kind, "DORM")));
   const bedIds = bedRows.map((b) => b.id);
   const nights = eachNight(from, to);
   const free = new Map(nights.map((n) => [n, bedIds.length]));

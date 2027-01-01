@@ -1,30 +1,40 @@
 import Link from "next/link";
 import { GhatSkyline } from "@/components/GhatSkyline";
-import { halls, site } from "@/config/site";
+import { deluxeRoom, dormHalls, halls, site } from "@/config/site";
 import { formatINR } from "@/lib/dates";
 
-const totalBeds = halls.reduce((s, h) => s + h.beds, 0);
-const fromPrice = Math.min(...halls.map((h) => h.bedPrice));
+const totalBeds = dormHalls.reduce((s, h) => s + h.beds, 0);
+const fromPrice = Math.min(...dormHalls.map((h) => h.bedPrice));
 
 const ways = [
   {
     title: "Solo traveller",
-    body: "One bed in a shared hall. Meet fellow travellers, sadhus-at-heart and backpackers.",
+    body: "One bunk bed in a shared hall. Meet fellow travellers, pilgrims and backpackers.",
     price: `${formatINR(fromPrice)} / night`,
     href: "/book?mode=solo",
   },
   {
     title: "Small group",
-    body: "Pick 2 or more beds. We keep your group together in the same hall whenever possible.",
+    body: "Pick 2 or more beds. Pairs share a bunk (lower + upper) and your group stays in one hall whenever possible.",
     price: `${formatINR(fromPrice)} / bed / night`,
     href: "/book?mode=group",
   },
   {
     title: "Entire hall",
-    body: `Book a private hall of ${halls.map((h) => h.beds).join(", ")} beds for yatras, school trips or weddings.`,
-    price: `from ${formatINR(Math.min(...halls.map((h) => h.hallPrice)))} / night`,
+    body: `Book a private hall of ${dormHalls.map((h) => h.beds).join(", ")} beds for yatras, school trips or weddings.`,
+    price: `from ${formatINR(Math.min(...dormHalls.map((h) => h.hallPrice)))} / night`,
     href: "/book?mode=hall",
   },
+  ...(deluxeRoom
+    ? [
+        {
+          title: "Deluxe room",
+          body: `A private room with a double bed for up to ${deluxeRoom.maxGuests ?? 4} adults.`,
+          price: `${formatINR(deluxeRoom.hallPrice)} / night`,
+          href: "/book?mode=deluxe",
+        },
+      ]
+    : []),
 ];
 
 const amenities = [
@@ -49,7 +59,7 @@ export default function Home() {
             Stay where the evening aarti glows
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-lg text-cream/90">
-            {totalBeds} comfortable dorm beds across {halls.length} halls. Come alone, bring your friends, or take a whole hall.
+            {totalBeds} bunk beds across {dormHalls.length} halls{deluxeRoom ? ", plus a private Deluxe room" : ""}. Come alone, bring your friends, or take a whole hall.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/book" className="btn-primary px-7 py-3 text-base">Check availability</Link>
@@ -62,9 +72,9 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-20">
-        <h2 className="text-center text-3xl font-bold text-dusk sm:text-4xl">Three simple ways to stay</h2>
+        <h2 className="text-center text-3xl font-bold text-dusk sm:text-4xl">{ways.length === 4 ? "Four" : "Three"} simple ways to stay</h2>
         <p className="mt-3 text-center text-ash">Choose what suits you. Prices are per night.</p>
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
+        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {ways.map((w) => (
             <Link key={w.title} href={w.href} className="card group transition hover:-translate-y-1 hover:border-saffron/40 hover:shadow-lg">
               <h3 className="text-2xl text-ink">{w.title}</h3>
@@ -78,22 +88,28 @@ export default function Home() {
 
       <section className="bg-gradient-to-b from-cream/60 to-sand">
         <div className="mx-auto max-w-6xl px-4 py-20">
-          <h2 className="text-center text-3xl font-bold text-dusk sm:text-4xl">Our halls</h2>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <h2 className="text-center text-3xl font-bold text-dusk sm:text-4xl">Our halls &amp; room</h2>
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {halls.map((h, i) => (
               <div key={h.id} className="card overflow-hidden p-0">
                 <div
                   className="flex h-36 items-end p-5"
-                  style={{ background: ["linear-gradient(135deg,#e8731a,#8b2e3c)", "linear-gradient(135deg,#f4a300,#e8731a)", "linear-gradient(135deg,#8b2e3c,#2a1736)"][i % 3] }}
+                  style={{ background: ["linear-gradient(135deg,#e8731a,#8b2e3c)", "linear-gradient(135deg,#f4a300,#e8731a)", "linear-gradient(135deg,#8b2e3c,#2a1736)", "linear-gradient(135deg,#b8862b,#6b4a12)"][i % 4] }}
                 >
-                  <span className="font-display text-3xl font-bold text-white">{h.beds} beds</span>
+                  <span className="font-display text-3xl font-bold text-white">{h.kind === "ROOM" ? `Up to ${h.maxGuests} adults` : `${h.beds} beds`}</span>
                 </div>
                 <div className="p-6">
                   <h3 className="text-xl">{h.name}</h3>
                   <p className="mt-2 text-sm text-ash">{h.description}</p>
                   <div className="mt-4 flex justify-between text-sm">
-                    <span>Bed: <b>{formatINR(h.bedPrice)}</b></span>
-                    <span>Whole hall: <b>{formatINR(h.hallPrice)}</b></span>
+                    {h.kind === "ROOM" ? (
+                      <span>Room: <b>{formatINR(h.hallPrice)}</b> / night</span>
+                    ) : (
+                      <>
+                        <span>Bed: <b>{formatINR(h.bedPrice)}</b></span>
+                        <span>Whole hall: <b>{formatINR(h.hallPrice)}</b></span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -121,7 +137,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 py-16 text-center">
           <h2 className="text-3xl font-bold text-white sm:text-4xl">Planning a group yatra?</h2>
           <p className="max-w-xl text-cream/90">
-            Book the {halls[0].beds}-bed {halls[0].name} or combine halls for larger groups. Sign in with Google and confirm in under a minute.
+            Book the {Math.max(...dormHalls.map((h) => h.beds))}-bed {dormHalls.reduce((a, b) => (b.beds > a.beds ? b : a)).name} or combine halls for larger groups. Sign in with Google and confirm in under a minute.
           </p>
           <Link href="/book?mode=hall" className="btn bg-white px-7 py-3 text-dusk hover:bg-cream">See hall availability</Link>
         </div>

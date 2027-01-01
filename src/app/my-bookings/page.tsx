@@ -1,3 +1,4 @@
+import { describeBooking } from "@/lib/describe";
 import { desc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -43,7 +44,7 @@ async function BookingList() {
           <Link href={`/my-bookings/${b.code}`} className="card flex flex-wrap items-center justify-between gap-4 transition hover:border-saffron/40">
             <div>
               <p className="font-mono text-xs text-ash">{b.code}</p>
-              <p className="font-semibold">{b.type === "HALL" ? `Entire ${hallName}` : `${b.bedsCount} bed${b.bedsCount > 1 ? "s" : ""}`}</p>
+              <p className="font-semibold">{describeBooking(b, hallName)}</p>
               <p className="text-sm text-ash">
                 {formatDate(b.checkIn)} → {formatDate(b.checkOut)} · {nightsLabel(nightsBetween(b.checkIn, b.checkOut))}
               </p>

@@ -28,6 +28,8 @@ export const halls = sqliteTable("halls", {
   description: text("description").notNull().default(""),
   bedPrice: integer("bed_price").notNull(),
   hallPrice: integer("hall_price").notNull(),
+  kind: text("kind", { enum: ["DORM", "ROOM"] }).notNull().default("DORM"),
+  maxGuests: integer("max_guests"),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
@@ -37,6 +39,9 @@ export const beds = sqliteTable("beds", {
     .notNull()
     .references(() => halls.id),
   label: text("label").notNull(),
+  /** Bunk number within the hall (two beds per bunk). Null for a room's double bed. */
+  bunk: integer("bunk"),
+  tier: text("tier", { enum: ["LOWER", "UPPER", "DOUBLE"] }),
   sortOrder: integer("sort_order").notNull().default(0),
   /** Inactive beds (repairs etc.) are never offered to guests or channels. */
   active: integer("active", { mode: "boolean" }).notNull().default(true),
@@ -54,13 +59,15 @@ export const bookings = sqliteTable(
     guestName: text("guest_name").notNull(),
     guestEmail: text("guest_email"),
     guestPhone: text("guest_phone"),
-    type: text("type", { enum: ["BEDS", "HALL"] }).notNull(),
+    /** BEDS: dorm beds. HALL: an entire dorm hall. ROOM: a private room (Deluxe). */
+    type: text("type", { enum: ["BEDS", "HALL", "ROOM"] }).notNull(),
     hallId: text("hall_id").references(() => halls.id),
     /** YYYY-MM-DD, first night. */
     checkIn: text("check_in").notNull(),
     /** YYYY-MM-DD, departure day (not a night). */
     checkOut: text("check_out").notNull(),
     bedsCount: integer("beds_count").notNull(),
+    guests: integer("guests").notNull().default(1),
     source: text("source").notNull().default("WEBSITE"),
     externalRef: text("external_ref"),
     channelListingId: text("channel_listing_id"),

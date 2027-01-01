@@ -19,6 +19,8 @@ export async function GET(req: Request) {
       id: h.id,
       name: h.name,
       description: h.description,
+      kind: h.kind,
+      maxGuests: h.maxGuests,
       bedPrice: h.bedPrice,
       hallPrice: h.hallPrice,
       totalBeds: h.totalBeds,
