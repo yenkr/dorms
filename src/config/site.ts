@@ -8,9 +8,16 @@ export const site = {
   name: "Jhanvi Dormitory",
   tagline: "Dormitory stays by the ghats of Varanasi",
   city: "Varanasi, Uttar Pradesh",
-  // TODO: replace with the real address, phone and email.
-  address: "Add your street address, Varanasi, Uttar Pradesh 221001",
-  phone: "+91 00000 00000",
+  address:
+    "C 27/277-A-1-S, First Floor, Das Nagar Colony More, Maldahiya, Lahurabir Rd, near Kashi Anathalaya, Luhurabeer Maldhaya, Varanasi, Uttar Pradesh 221002",
+  /** Opens the property in Google Maps (works in the Maps app on phones too). */
+  mapUrl:
+    "https://www.google.com/maps/search/?api=1&query=" +
+    encodeURIComponent("C 27/277-A-1-S, Das Nagar Colony, Maldahiya, Lahurabir Rd, near Kashi Anathalaya, Varanasi, Uttar Pradesh 221002"),
+  phone: "08601800100",
+  /** For tel: links. */
+  phoneHref: "tel:+918601800100",
+  // TODO: replace with the real email.
   email: "hello@example.com",
   checkInTime: "12:00 PM",
   checkOutTime: "10:00 AM",

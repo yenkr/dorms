@@ -32,7 +32,7 @@ export default function CancellationPolicyPage() {
       <h2>How to cancel</h2>
       <ul>
         <li>Sign in, open <b>My bookings</b>, choose the booking and press <b>Cancel booking</b>. The page shows the refund that applies.</li>
-        <li>You can also write to {site.email} or call {site.phone} with your booking code.</li>
+        <li>You can also write to {site.email} or call <a href={site.phoneHref} className="text-saffron-dark underline">{site.phone}</a> with your booking code.</li>
       </ul>
 
       <h2>Refunds</h2>

@@ -67,6 +67,15 @@ async function Detail({ params, searchParams }: Pick<PageProps<"/my-bookings/[co
           <div><dt className="text-ash">Beds</dt><dd>{bedList.map((x) => x.label).join(", ") || "–"}</dd></div>
           <div><dt className="text-ash">Total ({nightsLabel(nights)})</dt><dd className="font-semibold">{formatINR(b.amount)}</dd></div>
           <div><dt className="text-ash">Payment</dt><dd><StatusChip value={b.paymentStatus} /></dd></div>
+          <div className="sm:col-span-2">
+            <dt className="text-ash">Address</dt>
+            <dd>
+              {site.address}.{" "}
+              <a href={site.mapUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-saffron-dark hover:underline">Get directions ↗</a>
+              {" · "}
+              <a href={site.phoneHref} className="text-saffron-dark hover:underline">{site.phone}</a>
+            </dd>
+          </div>
           {b.gstin && (
             <div className="sm:col-span-2">
               <dt className="text-ash">GST details</dt>

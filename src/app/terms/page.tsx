@@ -56,7 +56,10 @@ export default function TermsPage() {
       </p>
 
       <h2>7. Contact</h2>
-      <p>{site.name}, {site.address}. Phone {site.phone}, email {site.email}.</p>
+      <p>
+        {site.name}, {site.address} (<a href={site.mapUrl} target="_blank" rel="noopener noreferrer" className="text-saffron-dark underline">map</a>). Phone{" "}
+        <a href={site.phoneHref} className="text-saffron-dark underline">{site.phone}</a>, email {site.email}.
+      </p>
     </article>
   );
 }
