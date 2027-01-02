@@ -31,7 +31,7 @@ export function Footer() {
             <PhoneIcon className="h-5 w-5 shrink-0 p-0.5 text-turmeric" />
             {site.phone}
           </a>
-          <p className="mt-1 pl-7">{site.email}</p>
+          <a href={`mailto:${site.email}`} className="mt-1 block pl-7 hover:text-turmeric">{site.email}</a>
         </div>
         <div className="flex flex-col gap-1 text-sm">
           <p className="mb-1 font-semibold text-turmeric">Information</p>

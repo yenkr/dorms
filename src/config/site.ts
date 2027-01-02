@@ -11,14 +11,11 @@ export const site = {
   address:
     "C 27/277-A-1-S, First Floor, Das Nagar Colony More, Maldahiya, Lahurabir Rd, near Kashi Anathalaya, Luhurabeer Maldhaya, Varanasi, Uttar Pradesh 221002",
   /** Opens the property in Google Maps (works in the Maps app on phones too). */
-  mapUrl:
-    "https://www.google.com/maps/search/?api=1&query=" +
-    encodeURIComponent("C 27/277-A-1-S, Das Nagar Colony, Maldahiya, Lahurabir Rd, near Kashi Anathalaya, Varanasi, Uttar Pradesh 221002"),
+  mapUrl: "https://maps.app.goo.gl/tNBHNoEzjW1BbChC8",
   phone: "08601800100",
   /** For tel: links. */
   phoneHref: "tel:+918601800100",
-  // TODO: replace with the real email.
-  email: "hello@example.com",
+  email: "jhanviheritage@gmail.com",
   checkInTime: "12:00 PM",
   checkOutTime: "10:00 AM",
   currency: "INR",
