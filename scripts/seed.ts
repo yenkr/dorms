@@ -22,14 +22,14 @@ async function main() {
       sortOrder: i,
     };
     await db.insert(schema.halls).values({ id: h.id, ...hallRow }).onConflictDoUpdate({ target: schema.halls.id, set: hallRow });
-    const prefix = h.name.charAt(0).toUpperCase();
+    const prefix = h.prefix;
     for (let n = 1; n <= h.beds; n++) {
       const bedId = `${h.id}-${String(n).padStart(2, "0")}`;
       keepBedIds.push(bedId);
       // Dorm beds go in pairs: bed 1 = bunk 1 lower, bed 2 = bunk 1 upper, bed 3 = bunk 2 lower, …
       const bunk = h.kind === "DORM" ? Math.ceil(n / 2) : null;
       const tier = h.kind === "DORM" ? (n % 2 ? "LOWER" : "UPPER") : "DOUBLE";
-      const label = h.kind === "DORM" ? `${prefix}${bunk}-${tier === "LOWER" ? "L" : "U"}` : h.beds === 1 ? "Double" : `${prefix}-${n}`;
+      const label = h.kind === "DORM" ? `${prefix}${bunk} ${tier === "LOWER" ? "Lower" : "Upper"}` : h.beds === 1 ? "Double" : `${prefix}-${n}`;
       const bedRow = { hallId: h.id, label, bunk, tier, sortOrder: n, active: true } as const;
       await db.insert(schema.beds).values({ id: bedId, ...bedRow }).onConflictDoUpdate({ target: schema.beds.id, set: bedRow });
     }

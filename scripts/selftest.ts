@@ -8,6 +8,8 @@ import { buildCalendar, isBlockOnly, parseCalendar } from "../src/lib/channels/i
 import { exportCalendar, pullListing } from "../src/lib/channels/sync";
 import { schema } from "../src/db";
 import { and, eq } from "drizzle-orm";
+import { checkGstin } from "../src/lib/gstin";
+import { verifyGstin } from "../src/lib/gstVerify";
 
 const d0 = addDays(todayIST(), 10);
 const base = { guestName: "Test", source: "WEBSITE" as const };
@@ -24,20 +26,20 @@ async function main() {
   assert.equal(a.totalBeds, 36);
   assert.equal(a.freeBeds, 36);
   assert.deepEqual(a.halls.map((h) => [h.name, h.totalBeds, h.kind]), [
-    ["Assi Hall", 12, "DORM"],
-    ["Ganga Hall", 14, "DORM"],
-    ["Manikarnika Hall", 10, "DORM"],
+    ["Ganga Hall", 12, "DORM"],
+    ["Shankar Hall", 14, "DORM"],
+    ["Parvati Hall", 10, "DORM"],
     ["Deluxe Room", 1, "ROOM"],
   ]);
 
-  // Bunk rules, all in the first hall (Assi)
-  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["A1-L"], "solo starts a bunk on the lower bed");
-  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["A1-U"], "next solo takes the upper above, not a new lower");
-  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 2 })), ["A2-L", "A2-U"], "a pair shares one bunk");
-  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 3 })), ["A3-L", "A3-U", "A4-L"], "3 = one full bunk + one lower");
-  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["A4-U"], "solo fills the half-used bunk");
-  // Assi has 4 left: a group of 5 goes to the next hall in order (Ganga), kept together
-  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 5 })), ["G1-L", "G1-U", "G2-L", "G2-U", "G3-L"]);
+  // Bunk rules, all in the first hall (Ganga)
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["G1 Lower"], "solo starts a bunk on the lower bed");
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["G1 Upper"], "next solo takes the upper above, not a new lower");
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 2 })), ["G2 Lower", "G2 Upper"], "a pair shares one bunk");
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 3 })), ["G3 Lower", "G3 Upper", "G4 Lower"], "3 = one full bunk + one lower");
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 1 })), ["G4 Upper"], "solo fills the half-used bunk");
+  // Ganga has 4 left: a group of 5 goes to the next hall in order (Shankar), kept together
+  assert.deepEqual(await labels(await createBooking({ ...base, type: "BEDS", ...stay(d0), bedsCount: 5 })), ["S1 Lower", "S1 Upper", "S2 Lower", "S2 Upper", "S3 Lower"]);
   // Whole halls
   assert.equal((await createBooking({ ...base, type: "HALL", hallId: "hall-assi", ...stay(d0) })).ok, false, "partly booked hall can't be taken whole");
   const mk = await createBooking({ ...base, type: "HALL", hallId: "hall-manikarnika", ...stay(d0, 2) });
@@ -61,7 +63,8 @@ async function main() {
   const all = await labels(await createBooking({ ...base, type: "BEDS", ...stay(d1), bedsCount: 36 }));
   assert.equal(all.length, 36);
   assert.ok(!all.includes("Double"));
-  assert.deepEqual([...new Set(all.map((l) => l[0]))], ["A", "G", "M"]);
+  const perHall = (p: string) => all.filter((l) => l.startsWith(p)).length;
+  assert.deepEqual([perHall("G"), perHall("S"), perHall("P")], [12, 14, 10], "Ganga 12, Shankar 14, Parvati 10");
   assert.equal((await createBooking({ ...base, type: "BEDS", ...stay(d1), bedsCount: 1 })).ok, false, "37th bed fails though the room is free");
 
   // Past dates blocked for website
@@ -101,12 +104,60 @@ async function main() {
   assert.equal(isBlockOnly(ev[0].summary), false);
   assert.equal(isBlockOnly(ev[1].summary), true);
 
-  // iCal import: whole-hall Airbnb listing for Assi Hall, feed mocked
+  // GST: offline checks
+  assert.deepEqual(checkGstin(" 27aapfu0939f1zv "), { valid: true, gstin: "27AAPFU0939F1ZV", stateCode: "27", stateName: "Maharashtra" });
+  assert.equal(checkGstin("27AAPFU0939F1ZX").valid, false, "wrong check digit");
+  assert.equal(checkGstin("00AAPFU0939F1ZV").valid, false, "bad state code");
+  assert.equal(checkGstin("27AAPFU0939").valid, false, "too short");
+  delete process.env.GST_VERIFY_URL;
+  assert.deepEqual(await verifyGstin("27AAPFU0939F1ZV"), { ok: true, gstin: "27AAPFU0939F1ZV", stateCode: "27", stateName: "Maharashtra", status: null, online: false });
+  // GST: online lookup per the spec (GET …/tpstatus?gstin=&action=TP, client-id/client-secret headers)
+  process.env.GST_VERIFY_URL = "https://gsp.example.invalid/commonapi/v1.0/tpstatus";
+  process.env.GST_CLIENT_ID = "cid";
+  process.env.GST_CLIENT_SECRET = "csecret";
+  let seen = "";
+  let reply: unknown = { gstin: "27AAPFU0939F1ZV", stateCode: "27", stateName: "Maharashtra", status: "Active", validGstin: true };
+  let httpStatus = 200;
+  globalThis.fetch = (async (u: URL, init: RequestInit) => {
+    const h = init.headers as Record<string, string>;
+    seen = `${init.method} ${u} ${h["client-id"]} ${h["client-secret"]}`;
+    return Response.json(reply, { status: httpStatus });
+  }) as unknown as typeof fetch;
+  const onl = await verifyGstin("27AAPFU0939F1ZV");
+  assert.ok(onl.ok && onl.online && onl.status === "Active");
+  assert.equal(seen, "GET https://gsp.example.invalid/commonapi/v1.0/tpstatus?gstin=27AAPFU0939F1ZV&action=TP cid csecret");
+  reply = { gstin: "27AAPFU0939F1ZV", validGstin: false };
+  assert.equal((await verifyGstin("27AAPFU0939F1ZV")).ok, false, "validGstin false");
+  reply = { gstin: "27AAPFU0939F1ZV", validGstin: true, status: "Cancelled" };
+  assert.equal((await verifyGstin("27AAPFU0939F1ZV")).ok, false, "cancelled GSTIN rejected");
+  // Error codes: guest problems reject, setup/outage problems fall back to the offline check
+  httpStatus = 400;
+  reply = { status_cd: "0", error: { error_cd: "SWEB_9035", message: "Invalid GSTIN / UID" } };
+  assert.deepEqual(await verifyGstin("27AAPFU0939F1ZV"), { ok: false, error: "The GST portal says this GSTIN is not valid." });
+  reply = { errorCode: "FO8000_CODE", message: "No records found" };
+  assert.equal((await verifyGstin("27AAPFU0939F1ZV")).ok, false, "no records");
+  for (const code of ["AUT4033", "AUTH103", "TEC1004_CODE", "GEN5001"]) {
+    reply = { error: { error_cd: code } };
+    const r = await verifyGstin("27AAPFU0939F1ZV");
+    assert.ok(r.ok && !r.online, `${code} falls back`);
+  }
+  httpStatus = 200;
+  globalThis.fetch = (async () => { throw new Error("down"); }) as typeof fetch;
+  const down = await verifyGstin("27AAPFU0939F1ZV");
+  assert.ok(down.ok && !down.online, "provider outage falls back to offline check");
+  delete process.env.GST_VERIFY_URL;
+  // GST stored on the booking
+  const withGst = await createBooking({ ...base, type: "BEDS", ...stay(addDays(d0, 60)), bedsCount: 1, gst: { gstin: "27AAPFU0939F1ZV", name: "Acme Pvt Ltd", state: "Maharashtra", status: "Active", verified: true } });
+  assert.ok(withGst.ok && withGst.booking.gstin === "27AAPFU0939F1ZV" && withGst.booking.gstVerified && withGst.booking.gstName === "Acme Pvt Ltd");
+  const noGst = await createBooking({ ...base, type: "BEDS", ...stay(addDays(d0, 61)), bedsCount: 1 });
+  assert.ok(noGst.ok && noGst.booking.gstin === null && !noGst.booking.gstVerified, "GST is optional");
+
+  // iCal import: whole-hall Airbnb listing for Ganga Hall, feed mocked
   const s1 = addDays(todayIST(), 40), s2 = addDays(todayIST(), 50);
   const ymd = (d: string) => d.replace(/-/g, "");
   let feed = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r1@airbnb.com\r\nDTSTART;VALUE=DATE:${ymd(s1)}\r\nDTEND;VALUE=DATE:${ymd(addDays(s1, 2))}\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:r2@airbnb.com\r\nDTSTART;VALUE=DATE:${ymd(s2)}\r\nDTEND;VALUE=DATE:${ymd(addDays(s2, 1))}\r\nSUMMARY:Reserved\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b1@airbnb.com\r\nDTSTART;VALUE=DATE:${ymd(addDays(s1, 5))}\r\nDTEND;VALUE=DATE:${ymd(addDays(s1, 6))}\r\nSUMMARY:Airbnb (Not available)\r\nEND:VEVENT\r\nEND:VCALENDAR`;
   globalThis.fetch = (async () => new Response(feed)) as typeof fetch;
-  const [listing] = await db.insert(schema.channelListings).values({ channel: "AIRBNB", name: "Airbnb Assi whole", scope: "HALL", hallId: "hall-assi", icalImportUrl: "https://example.invalid/cal.ics" }).returning();
+  const [listing] = await db.insert(schema.channelListings).values({ channel: "AIRBNB", name: "Airbnb Ganga whole", scope: "HALL", hallId: "hall-assi", icalImportUrl: "https://example.invalid/cal.ics" }).returning();
   await pullListing(listing);
   const imported = await db.select().from(schema.bookings).where(and(eq(schema.bookings.channelListingId, listing.id), eq(schema.bookings.status, "CONFIRMED")));
   assert.equal(imported.length, 2, "two real reservations imported, block-only event skipped");
@@ -118,8 +169,8 @@ async function main() {
   await pullListing(listing);
   const after2 = await db.select().from(schema.bookings).where(eq(schema.bookings.channelListingId, listing.id));
   assert.equal(after2.filter((b) => b.status === "CANCELLED").length, 1);
-  // Export for another whole-hall listing on Assi shows the imported nights as blocked
-  const [other] = await db.insert(schema.channelListings).values({ channel: "BOOKING_COM", name: "BDC Assi", scope: "HALL", hallId: "hall-assi" }).returning();
+  // Export for another whole-hall listing on Ganga shows the imported nights as blocked
+  const [other] = await db.insert(schema.channelListings).values({ channel: "BOOKING_COM", name: "BDC Ganga", scope: "HALL", hallId: "hall-assi" }).returning();
   const ics = await exportCalendar(other);
   assert.ok(ics.includes(`DTSTART;VALUE=DATE:${ymd(s1)}`) && ics.includes(`DTEND;VALUE=DATE:${ymd(addDays(s1, 2))}`));
   // Conflict: overlapping reservation for a now-full hall is reported, not double-booked

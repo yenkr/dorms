@@ -51,6 +51,13 @@ export default async function AdminBookingDetail({ params, searchParams }: PageP
           <h2 className="text-xl">Stay</h2>
           <p><b>{describeBooking(b, hallName)}</b> · {formatDate(b.checkIn)} → {formatDate(b.checkOut)} ({nightsLabel(nightsBetween(b.checkIn, b.checkOut))})</p>
           <p>Beds: {bedList.map((x) => x.label).join(", ")}</p>
+          {b.gstin && (
+            <p>
+              GST: <span className="font-mono">{b.gstin}</span>
+              {b.gstName ? ` · ${b.gstName}` : ""} · {b.gstState} ·{" "}
+              {b.gstVerified ? <span className="text-green-700">verified on GST portal{b.gstStatus ? ` (${b.gstStatus})` : ""}</span> : <span className="text-ash">format checked only</span>}
+            </p>
+          )}
           {b.externalRef && <p className="text-ash">External ref: {b.externalRef}</p>}
           {user && <p className="text-ash">Booked by account: {user.name} ({user.email})</p>}
           <p className="text-ash">Created {b.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>

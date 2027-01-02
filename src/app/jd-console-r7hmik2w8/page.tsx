@@ -114,7 +114,7 @@ export default async function AdminOverview({ searchParams }: PageProps<"/jd-con
                 </tr>,
                 ...h.beds.map((b) => (
                   <tr key={b.id}>
-                    <td className={`sticky left-0 bg-white px-2 font-mono ${b.active ? "" : "text-ash line-through"}`}>{b.label}</td>
+                    <td className={`sticky left-0 bg-white px-2 font-mono whitespace-nowrap ${b.active ? "" : "text-ash line-through"}`}>{b.label}</td>
                     {b.cells.map((c, i) => {
                       const night = grid.nights[i];
                       if (!b.active) return <td key={night} className="rounded bg-stone-200" title="Bed inactive" />;

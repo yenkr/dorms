@@ -8,6 +8,7 @@ import { db, schema } from "@/db";
 import { getCurrentUser } from "@/lib/auth";
 import { cancelBooking, createBooking } from "@/lib/bookings";
 import { scheduleChannelPush } from "@/lib/channels/sync";
+import { verifyGstin } from "@/lib/gstVerify";
 import { createOrder, paymentsEnabled } from "@/lib/payments/razorpay";
 
 export type BookingFormState = { error?: string };
@@ -25,6 +26,8 @@ const input = z.object({
     .trim()
     .regex(/^\+?[0-9 ()-]{10,16}$/, "Please enter a valid phone number."),
   notes: z.string().max(500).optional(),
+  gstin: z.string().trim().max(20).optional(),
+  gstName: z.string().trim().max(150).optional(),
   agree: z.literal("on", { message: "Please accept the terms and cancellation policy." }),
 });
 
@@ -35,6 +38,14 @@ export async function createWebsiteBooking(_prev: BookingFormState, formData: Fo
   const parsed = input.safeParse(Object.fromEntries([...formData.entries()].filter(([, v]) => v !== "")));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
   const d = parsed.data;
+
+  // GST is optional; when given it must pass verification (re-checked here, not trusted from the browser).
+  let gst: Parameters<typeof createBooking>[0]["gst"] = null;
+  if (d.gstin) {
+    const v = await verifyGstin(d.gstin);
+    if (!v.ok) return { error: `GST: ${v.error}` };
+    gst = { gstin: v.gstin, name: d.gstName, state: v.stateName, status: v.status, verified: v.online };
+  }
 
   const online = paymentsEnabled();
   const result = await createBooking({
@@ -50,6 +61,7 @@ export async function createWebsiteBooking(_prev: BookingFormState, formData: Fo
     userId: user.id,
     source: "WEBSITE",
     notes: d.notes,
+    gst,
     status: online ? "PENDING" : "CONFIRMED",
     paymentStatus: online ? "UNPAID" : "PAY_AT_PROPERTY",
   });

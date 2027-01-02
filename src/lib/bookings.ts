@@ -29,6 +29,8 @@ export type BookingRequest = {
   status?: Booking["status"];
   paymentStatus?: Booking["paymentStatus"];
   notes?: string | null;
+  /** Optional GST details, already verified by the caller (see lib/gstVerify). */
+  gst?: { gstin: string; name?: string | null; state: string; status: string | null; verified: boolean } | null;
   /** Admin only: override the computed price. */
   amount?: number;
 };
@@ -149,6 +151,11 @@ export async function createBooking(req: BookingRequest, opts: { allowPast?: boo
           paymentStatus: req.paymentStatus ?? "PAY_AT_PROPERTY",
           amount,
           notes: req.notes?.trim() || null,
+          gstin: req.gst?.gstin ?? null,
+          gstName: req.gst?.name?.trim() || null,
+          gstState: req.gst?.state ?? null,
+          gstStatus: req.gst?.status ?? null,
+          gstVerified: req.gst?.verified ?? false,
         })
         .returning();
       await tx.insert(bookingBeds).values(r.bedIds.map((bedId) => ({ bookingId: booking.id, bedId })));

@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local database
 local.db*
+
+# Office lock files
+.~lock.*#

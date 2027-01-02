@@ -13,7 +13,7 @@ export default function TermsPage() {
       <h2>1. Bookings</h2>
       <ul>
         <li>You need a Google account to book on this website. The person booking must be at least 18 years old and is responsible for every guest in the booking.</li>
-        <li>Dorm beds are bunk beds (a lower and an upper bed) in shared halls. Beds are assigned by us: pairs in a group share a bunk, and groups are kept together in one hall when availability allows. Lower or upper beds cannot be guaranteed.</li>
+        <li>Dorm beds are bunk beds in shared halls: each bunk has a Lower bed and an Upper bed, and your booking shows which you have (for example &ldquo;G1 Lower&rdquo;). Beds are assigned by us: pairs in a group share a bunk, and groups are kept together in one hall when availability allows. Lower or upper beds cannot be guaranteed.</li>
         <li>The Deluxe Room is a private room with a double bed for up to 4 adults. The number of guests must not exceed the number booked.</li>
         <li>An entire-hall booking gives your group exclusive use of that hall’s beds. Bathrooms and common areas may be shared.</li>
         <li>The number of guests must not exceed the number of beds booked.</li>

@@ -76,6 +76,18 @@ export const bookings = sqliteTable(
     /** Total in rupees. */
     amount: integer("amount").notNull().default(0),
     notes: text("notes"),
+    /** Optional GST details for a business invoice. */
+    gstin: text("gstin"),
+    gstName: text("gst_name"),
+    gstState: text("gst_state"),
+    /** Status from the GST portal (e.g. "Active"); null when only checked offline. */
+    gstStatus: text("gst_status"),
+    /**
+     * True when the GST portal confirmed the GSTIN; false/null = format/check digit only.
+     * Nullable on purpose: drizzle-kit plans "delete from bookings" when adding a
+     * NOT NULL boolean column to a table with rows.
+     */
+    gstVerified: integer("gst_verified", { mode: "boolean" }).default(false),
     createdAt: createdAt(),
     updatedAt: integer("updated_at", { mode: "timestamp" })
       .notNull()

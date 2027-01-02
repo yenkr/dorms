@@ -26,6 +26,8 @@ export const site = {
 export type HallConfig = {
   id: string;
   name: string;
+  /** Letter(s) in front of bed labels, e.g. "G" → "G1 Lower". */
+  prefix: string;
   /** DORM: shared hall of bunk beds. ROOM: private room booked as a whole. */
   kind: "DORM" | "ROOM";
   /** DORM: number of beds (must be even: every bunk has a lower and an upper bed). ROOM: 1. */
@@ -42,11 +44,16 @@ export type HallConfig = {
 /**
  * Layout, in allocation order: bed bookings fill the first hall before the
  * next one (12 → 14 → 10 = 36 bunk beds), then the Deluxe Room is separate.
+ *
+ * `id` is the permanent database key that bookings point to. Never change an
+ * id once the site is live; rename a hall by changing `name` (and `prefix`).
+ * The ids below date from earlier hall names and are kept on purpose.
  */
 export const halls: HallConfig[] = [
   {
     id: "hall-assi",
-    name: "Assi Hall",
+    name: "Ganga Hall",
+    prefix: "G",
     kind: "DORM",
     beds: 12,
     bedPrice: 499,
@@ -55,7 +62,8 @@ export const halls: HallConfig[] = [
   },
   {
     id: "hall-ganga",
-    name: "Ganga Hall",
+    name: "Shankar Hall",
+    prefix: "S",
     kind: "DORM",
     beds: 14,
     bedPrice: 499,
@@ -64,7 +72,8 @@ export const halls: HallConfig[] = [
   },
   {
     id: "hall-manikarnika",
-    name: "Manikarnika Hall",
+    name: "Parvati Hall",
+    prefix: "P",
     kind: "DORM",
     beds: 10,
     bedPrice: 499,
@@ -74,6 +83,7 @@ export const halls: HallConfig[] = [
   {
     id: "room-deluxe",
     name: "Deluxe Room",
+    prefix: "D",
     kind: "ROOM",
     beds: 1,
     maxGuests: 4,

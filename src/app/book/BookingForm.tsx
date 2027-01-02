@@ -6,6 +6,7 @@ import { useActionState, useEffect, useState } from "react";
 import { createWebsiteBooking, type BookingFormState } from "@/app/actions/booking";
 import { GoogleSignInButton } from "@/components/AuthButtons";
 import { site } from "@/config/site";
+import { GstFields } from "./GstFields";
 import { addDays, formatDate, formatINR, nightsBetween, todayIST } from "@/lib/dates";
 
 type Mode = "solo" | "group" | "hall" | "deluxe";
@@ -156,7 +157,7 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
                 <span className="w-10 text-center font-semibold">{count}</span>
                 <button type="button" className="px-4 py-2 text-lg" onClick={() => setCount((c) => Math.min(maxGroup, c + 1))} aria-label="More beds">+</button>
               </div>
-              <span className="text-xs text-ash">Bunk beds: pairs in your group share a bunk (lower + upper), and we keep groups in one hall when we can.</span>
+              <span className="text-xs text-ash">Bunk beds: each bunk has a Lower bed and an Upper bed; pairs in your group share a bunk, and we keep groups in one hall when we can.</span>
             </div>
           )}
 
@@ -237,6 +238,7 @@ export function BookingForm({ user, paymentsOnline }: { user: { name: string; em
                 <label htmlFor="notes">Anything we should know? (optional)</label>
                 <textarea id="notes" name="notes" rows={2} maxLength={500} placeholder="Arrival time, group details, special requests" />
               </div>
+              <GstFields />
               <label className="flex items-start gap-2 font-normal sm:col-span-2">
                 <input type="checkbox" name="agree" required className="mt-1" />
                 <span className="text-sm">

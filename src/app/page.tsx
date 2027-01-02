@@ -15,7 +15,7 @@ const ways = [
   },
   {
     title: "Small group",
-    body: "Pick 2 or more beds. Pairs share a bunk (lower + upper) and your group stays in one hall whenever possible.",
+    body: "Pick 2 or more beds. Pairs share a bunk (Lower + Upper bed) and your group stays in one hall whenever possible.",
     price: `${formatINR(fromPrice)} / bed / night`,
     href: "/book?mode=group",
   },

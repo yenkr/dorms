@@ -20,7 +20,7 @@ export function NewListingForm({ halls }: { halls: { id: string; name: string }[
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="name">Name (for you)</label>
-        <input id="name" name="name" placeholder="e.g. Airbnb – Ganga Hall whole" />
+        <input id="name" name="name" placeholder="e.g. Airbnb – Shankar Hall whole" />
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="scope">The listing sells</label>
